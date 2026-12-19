@@ -21,8 +21,8 @@ x-hardening: &hardening
     driver: json-file
     options: {max-size: "10m", max-file: "3"}
 
-x-bridge-context: &bridge-context ${BRIDGE_CONTEXT:-https://github.com/ziomik/omi-selfhost-bridge.git#${BRIDGE_REF:-main}}
-x-alterego-context: &alterego-context ${ALTEREGO_CONTEXT:-https://github.com/ziomik/omi-alterego.git#${ALTEREGO_REF:-main}}
+x-bridge-context: &bridge-context ${BRIDGE_CONTEXT:-https://github.com/ziomik/omi-selfhost-bridge.git#${BRIDGE_REF:-v0.3.0}}
+x-alterego-context: &alterego-context ${ALTEREGO_CONTEXT:-https://github.com/ziomik/omi-alterego.git#${ALTEREGO_REF:-v0.2.0}}
 
 services:
   bridge-api:

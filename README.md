@@ -97,7 +97,7 @@ It answers in the first person, from your own sentences, with sources; every ans
 | 0.1.x | 0.2.x | 0.1.x | 1 |
 | 0.2.x | 0.3.x | 0.2.x | 1 |
 
-omi-alterego checks the bridge's `api_version` before every sync and stops with a clear message on a mismatch. Releases are tagged `v0.2.0` (omi-selfhost-bridge) and `v0.1.0` (omi-alterego and this repository). To pin the builds, set `BRIDGE_REF=v0.2.0` and `ALTEREGO_REF=v0.1.0` in `.env` (or point `BRIDGE_CONTEXT` / `ALTEREGO_CONTEXT` at local checkouts or other git URLs).
+omi-alterego checks the bridge's `api_version` before every sync and stops with a clear message on a mismatch. The builds are **pinned to release tags by default**: this stack version builds omi-selfhost-bridge `v0.3.0` and omi-alterego `v0.2.0` (`BRIDGE_REF` / `ALTEREGO_REF` in `.env.example`, with the same values as built-in defaults), so a fresh install is reproducible and is the combination `scripts/e2e.sh` tested. Set both to `main` to follow the development branches instead (newer, less tested, may break), or point `BRIDGE_CONTEXT` / `ALTEREGO_CONTEXT` at local checkouts or other git URLs. When you update this repository, check its CHANGELOG for new tags.
 
 ## Updating
 
