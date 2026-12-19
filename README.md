@@ -68,6 +68,21 @@ curl -H "Authorization: Bearer $ALTEREGO_API_TOKEN" http://127.0.0.1:8800/v1/sum
 
 See the [omi-alterego README](https://github.com/ziomik/omi-alterego) for every command and API route.
 
+## The twin (optional, off by default)
+
+> **Your twin speaks as you, from your own data.** Nothing about any person is built in. Set `TWIN_ENABLED=true` (and `TWIN_OWNER_NAME`) in `.env`, give it an LLM, and it learns only from the words **you** label as yours. It needs omi-selfhost-bridge 0.3.0 or newer, which this stack builds by default.
+
+```bash
+docker compose exec alterego-api omi-alterego twin sync                    # fetch per-speaker segments
+docker compose exec alterego-api omi-alterego twin speakers <conversation-id>
+docker compose exec alterego-api omi-alterego twin label <conversation-id> SPEAKER_00 owner   # "this speaker is me"
+docker compose exec alterego-api omi-alterego twin profile build           # what it learns from YOUR sentences
+docker compose exec alterego-api omi-alterego twin profile show            # see, edit or delete everything
+docker compose exec alterego-api omi-alterego twin ask "What did I say about the release?"
+```
+
+It answers in the first person, from your own sentences, with sources; every answer is marked as automated and it says it is an AI when asked; it never builds a profile of anyone else and has no way to message anyone. There is no voice recognition: you tell it who you are by label. Read the [omi-alterego twin documentation](https://github.com/ziomik/omi-alterego#the-twin-optional-off-by-default) before enabling it: it explains exactly what it is and is not, and the consent that comes with recording other people.
+
 ## What the compose file does for you
 
 * One `.env`, but each service receives **only the settings it needs** (no shared `env_file`): omi-alterego never sees your Deepgram key.
@@ -80,6 +95,7 @@ See the [omi-alterego README](https://github.com/ziomik/omi-alterego) for every 
 | omi-selfhost-stack | omi-selfhost-bridge | omi-alterego | bridge `api_version` |
 |---|---|---|---|
 | 0.1.x | 0.2.x | 0.1.x | 1 |
+| 0.2.x | 0.3.x | 0.2.x | 1 |
 
 omi-alterego checks the bridge's `api_version` before every sync and stops with a clear message on a mismatch. Releases are tagged `v0.2.0` (omi-selfhost-bridge) and `v0.1.0` (omi-alterego and this repository). To pin the builds, set `BRIDGE_REF=v0.2.0` and `ALTEREGO_REF=v0.1.0` in `.env` (or point `BRIDGE_CONTEXT` / `ALTEREGO_CONTEXT` at local checkouts or other git URLs).
 

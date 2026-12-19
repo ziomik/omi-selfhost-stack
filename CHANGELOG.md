@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 – 2026-12-19
+- Optional twin (`TWIN_ENABLED`, `TWIN_OWNER_NAME`, `TWIN_PREFIX`, `TWIN_TRUST_IS_USER`), off by default; needs bridge 0.3.0 and omi-alterego 0.2.0.
+- End-to-end test covers the twin: segments flow from the simulator through the bridge, nothing is the owner's until labelled, the profile is built only from the owner's words (the other speaker's words are not in it), answers are cited, marked and disclose that they are automated, and the profile can be deleted.
+
 ## 0.1.0 – 2026-12-19
 - One `docker-compose.yml` and one `.env` for omi-selfhost-bridge (API + STT), omi-alterego (API + nightly job) and an optional Ollama.
 - `scripts/generate-env.sh` creates `.env` with random tokens (mode 600).

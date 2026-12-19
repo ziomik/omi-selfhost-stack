@@ -42,6 +42,8 @@ services:
       ALTEREGO_LLM_BASE_URL: http://fake-llm:8080/v1
       ALTEREGO_LOCAL_LLM_HOSTS: localhost,fake-llm
       ALTEREGO_ALLOW_REMOTE_LLM: "false"
+      ALTEREGO_TWIN_ENABLED: "true"
+      ALTEREGO_TWIN_OWNER_NAME: Alex
 
   alterego-nightly:
     image: omistacktest/alterego:e2e
@@ -52,3 +54,5 @@ services:
       ALTEREGO_LLM_MODEL: fake-model
       ALTEREGO_LLM_BASE_URL: http://fake-llm:8080/v1
       ALTEREGO_LOCAL_LLM_HOSTS: localhost,fake-llm
+      ALTEREGO_TWIN_ENABLED: "true"
+      ALTEREGO_TWIN_OWNER_NAME: Alex

@@ -24,6 +24,11 @@ REPLIES = [
     ("small, concrete next steps", {"suggestions": [
         {"text": "Block time on Friday to review the draft", "category": "planning",
          "reasoning": "An approved task is due"}]}),
+    ("how one person writes", {"items": [
+        {"section": "style", "text": "Writes direct, plain sentences", "evidence": [0]},
+        {"section": "facts", "text": "Talks about project timelines", "evidence": [0]}]}),
+    ("automated model of", {"answer": "Yes, I would like to discuss the project timeline [1].",
+                            "citations": [1], "unsure": False}),
     ("answer a question about", {"answer": "According to the recordings, the first draft is "
                                  "expected by Friday [1].", "citations": [1]}),
 ]

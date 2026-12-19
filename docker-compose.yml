@@ -96,6 +96,11 @@ services:
       ALTEREGO_ALLOW_REMOTE_LLM: ${ALLOW_REMOTE_LLM:-false}
       ALTEREGO_LOCAL_LLM_HOSTS: ${LOCAL_LLM_HOSTS:-localhost}
       ALTEREGO_MAX_LLM_CALLS_PER_DAY: ${MAX_LLM_CALLS_PER_DAY:-200}
+      # The twin is off unless you switch it on (see the README, "The twin").
+      ALTEREGO_TWIN_ENABLED: ${TWIN_ENABLED:-false}
+      ALTEREGO_TWIN_OWNER_NAME: ${TWIN_OWNER_NAME:-}
+      ALTEREGO_TWIN_PREFIX: ${TWIN_PREFIX:-[Twin] }
+      ALTEREGO_TWIN_TRUST_IS_USER: ${TWIN_TRUST_IS_USER:-false}
     ports:
       - "127.0.0.1:${ALTEREGO_PORT:-8800}:8800"
     volumes:
