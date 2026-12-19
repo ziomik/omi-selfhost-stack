@@ -1,0 +1,54 @@
+# Test-only overrides for the end-to-end test (never use for real data):
+# a fake OpenAI-compatible LLM, a fake Deepgram inside the STT container, and
+# fast timers. Used by scripts/e2e.sh together with docker-compose.yml.
+# The images get test-only names so the test can never collide with (or delete) the images
+# of a real deployment of this stack.
+services:
+  bridge-stt:
+    image: omistacktest/bridge:e2e
+    command:
+      - sh
+      - -c
+      - "omi-bridge-sim fake-stt-backend --port 9999 & exec omi-bridge-stt"
+    environment:
+      DEEPGRAM_API_KEY: fake-key-for-tests
+      DEEPGRAM_URL: http://127.0.0.1:9999/v1/listen
+      STT_SEGMENT_SECONDS: "2"
+
+  bridge-api:
+    image: omistacktest/bridge:e2e
+    environment:
+      SESSION_SILENCE_TIMEOUT: "3"
+      SESSION_FLUSH_INTERVAL: "1"
+
+  fake-llm:
+    build: ./tests/fake_llm
+    image: omistacktest/fake-llm:e2e
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.25
+    mem_limit: 128m
+
+  alterego-api:
+    image: omistacktest/alterego:e2e
+    depends_on:
+      fake-llm:
+        condition: service_started
+    environment:
+      ALTEREGO_LLM_PROVIDER: openai
+      ALTEREGO_LLM_MODEL: fake-model
+      ALTEREGO_LLM_BASE_URL: http://fake-llm:8080/v1
+      ALTEREGO_LOCAL_LLM_HOSTS: localhost,fake-llm
+      ALTEREGO_ALLOW_REMOTE_LLM: "false"
+
+  alterego-nightly:
+    image: omistacktest/alterego:e2e
+    # the test runs `omi-alterego nightly` itself; keep the sidecar idle
+    command: ["sleep", "infinity"]
+    environment:
+      ALTEREGO_LLM_PROVIDER: openai
+      ALTEREGO_LLM_MODEL: fake-model
+      ALTEREGO_LLM_BASE_URL: http://fake-llm:8080/v1
+      ALTEREGO_LOCAL_LLM_HOSTS: localhost,fake-llm

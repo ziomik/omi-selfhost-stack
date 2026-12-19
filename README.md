@@ -1,0 +1,107 @@
+# omi-selfhost-stack
+
+One `docker compose` for a **self-hosted [Omi](https://www.omi.me) wearable back end**, made of three projects that talk to each other over HTTP:
+
+| Project | What it does |
+|---|---|
+| [omi-selfhost-bridge](https://github.com/ziomik/omi-selfhost-bridge) | Receives Omi's webhooks, runs a custom speech-to-text server (Deepgram), stores everything in SQLite, offers a read API |
+| [omi-alterego](https://github.com/ziomik/omi-alterego) | *Optional* intelligence layer: reads the bridge and adds tags, daily summaries, memory search, a knowledge graph, goals, an action-item queue, suggestions and cited answers, using the LLM **you** choose (a local one is recommended) |
+| this repo | The compose file, one `.env`, an end-to-end test and a guide |
+
+```
+ Omi app ──webhooks──▶ bridge-api ◀──read API── alterego-api / alterego-nightly ──▶ LLM (Ollama / OpenAI-compatible / Anthropic)
+ Omi app ──audio (WebSocket)──▶ bridge-stt ──segments──▶ bridge-api
+```
+
+> **Status: early.** The stack has been run for real with Docker Compose and proven end to end with the Omi *simulator*, a fake Deepgram and a fake LLM (`scripts/e2e.sh`; its CI workflow has not run on GitHub yet). It has **not** been verified with a physical Omi device or the live Omi app, and not with a real Deepgram or real LLM provider. Issues and field reports are very welcome.
+
+## From zero to working in about 15 minutes
+
+Requirements: Docker with the Compose plugin (v2+), Python 3 (only for generating tokens), a machine you control. No GPU needed unless you run a local model.
+
+```bash
+git clone https://github.com/ziomik/omi-selfhost-stack && cd omi-selfhost-stack
+./scripts/generate-env.sh           # creates .env (mode 600) with three random tokens
+$EDITOR .env                        # optional: LLM, Deepgram key, timezone (see below)
+docker compose up -d --build        # builds the images from GitHub and starts everything
+```
+
+Check it:
+
+```bash
+set -a; . ./.env; set +a
+curl http://127.0.0.1:8000/healthz                                   # bridge: status, version, api_version
+curl http://127.0.0.1:8800/healthz                                   # omi-alterego
+docker compose exec bridge-api omi-bridge-sim webhooks --token "$API_TOKEN"   # send sample Omi payloads
+curl -H "Authorization: Bearer $API_TOKEN" http://127.0.0.1:8000/api/conversations
+```
+
+Everything is published on **127.0.0.1 only**. To let the Omi app reach it, put a TLS reverse proxy in front (the [bridge repo](https://github.com/ziomik/omi-selfhost-bridge) has an nginx example) and fill in the Omi app's developer settings as described there.
+
+### Choosing an LLM for omi-alterego
+
+With the default (`LLM_PROVIDER=none`) the bridge works fully and omi-alterego only syncs; nothing is sent anywhere.
+
+* **Local model (recommended: transcripts never leave your machine).** Start the bundled Ollama, pull a model, and point omi-alterego at it:
+  ```bash
+  docker compose --profile ollama up -d
+  docker compose exec ollama ollama pull <a model of your choice>
+  # in .env:
+  LLM_PROVIDER=ollama
+  LLM_MODEL=<that model>
+  LLM_BASE_URL=http://ollama:11434/v1
+  LOCAL_LLM_HOSTS=localhost,ollama      # "ollama" resolves to your own container here
+  docker compose up -d
+  ```
+  Ollama needs CPU/RAM (`OLLAMA_CPUS`, `OLLAMA_MEM`); pick a model that fits your machine.
+* **A remote provider** (Anthropic, OpenAI-compatible): set `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` **and** `ALLOW_REMOTE_LLM=true`. omi-alterego refuses to start otherwise, because your transcript text would then be sent to that provider.
+
+The nightly job (`alterego-nightly`) runs every `NIGHTLY_INTERVAL_SECONDS` (default hourly; it is idempotent and costs nothing when there is nothing new). The daily LLM call budget is `MAX_LLM_CALLS_PER_DAY`.
+
+### Using it
+
+```bash
+docker compose exec alterego-api omi-alterego tasks                 # proposed action items
+docker compose exec alterego-api omi-alterego ask "What did I decide about the draft?"
+curl -H "Authorization: Bearer $ALTEREGO_API_TOKEN" http://127.0.0.1:8800/v1/summaries
+```
+
+See the [omi-alterego README](https://github.com/ziomik/omi-alterego) for every command and API route.
+
+## What the compose file does for you
+
+* One `.env`, but each service receives **only the settings it needs** (no shared `env_file`): omi-alterego never sees your Deepgram key.
+* Containers run as non-root, **read-only**, with all capabilities dropped, `no-new-privileges`, CPU and memory limits, and log rotation. No privileged mode, no Docker socket.
+* The STT server and the HTTP APIs **refuse to start without their tokens**; omi-alterego refuses a remote LLM without `ALLOW_REMOTE_LLM=true`.
+* Data lives in named volumes (`bridge-data`, `alterego-data`, `ollama-models`). Back them up; they contain full transcripts and are **not encrypted**.
+
+## Compatibility
+
+| omi-selfhost-stack | omi-selfhost-bridge | omi-alterego | bridge `api_version` |
+|---|---|---|---|
+| 0.1.x | 0.2.x | 0.1.x | 1 |
+
+omi-alterego checks the bridge's `api_version` before every sync and stops with a clear message on a mismatch. To pin versions, set `BRIDGE_CONTEXT` and `ALTEREGO_CONTEXT` in `.env` to tagged git URLs, e.g. `https://github.com/ziomik/omi-selfhost-bridge.git#v0.2.0`.
+
+## Updating
+
+```bash
+git pull && docker compose up -d --build
+```
+
+The databases migrate in place. After restoring the *bridge* database from a backup, run `docker compose exec alterego-api omi-alterego resync` once.
+
+## The end-to-end test
+
+`scripts/e2e.sh` builds everything, starts it in its own compose project (`omistacktest`, ports 18000/18767/18800 by default, fake tokens, a fake LLM and a fake Deepgram), drives the simulator through the bridge into omi-alterego and asserts: conversations stored, tags/summary/memory/graph/tasks/ask produced and idempotent, auth enforced everywhere, docs routes off, containers unprivileged/limited/localhost-only, and no token in any log. It cleans up after itself with `docker compose down -v --rmi local`. It needs no real keys and no internet once the images are built.
+
+```bash
+BRIDGE_CONTEXT=../omi-selfhost-bridge ALTEREGO_CONTEXT=../omi-alterego scripts/e2e.sh   # local checkouts
+scripts/e2e.sh                                                                          # from GitHub
+```
+
+## Privacy
+
+You are storing other people's speech. Recording-consent laws differ by country; you are responsible for complying with them. Deepgram receives audio when you use *Custom* transcription; a remote LLM receives transcript text. Read their terms. See the individual repositories for details.
+
+Licensed under the [MIT License](LICENSE).

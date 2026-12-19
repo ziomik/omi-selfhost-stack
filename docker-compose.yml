@@ -1,0 +1,147 @@
+# omi-selfhost-stack: the Omi webhook bridge, the STT server, and the optional
+# intelligence layer (omi-alterego) in one compose file with one .env.
+#
+#   cp .env.example .env && ./scripts/generate-env.sh      (fills in random tokens)
+#   docker compose up -d --build
+#
+# Every port is published on 127.0.0.1 only: put a TLS reverse proxy in front to
+# let the Omi app reach the bridge (see README). Services get only the settings
+# they need (no shared env_file), run read-only as non-root with no capabilities,
+# and have CPU/memory limits.
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+x-bridge-context: &bridge-context ${BRIDGE_CONTEXT:-https://github.com/ziomik/omi-selfhost-bridge.git#main}
+x-alterego-context: &alterego-context ${ALTEREGO_CONTEXT:-https://github.com/ziomik/omi-alterego.git#main}
+
+services:
+  bridge-api:
+    <<: *hardening
+    build: *bridge-context
+    image: omi-stack/bridge:local
+    command: ["omi-bridge-api"]
+    environment:
+      API_TOKEN: ${API_TOKEN:?run scripts/generate-env.sh or set API_TOKEN in .env}
+      API_HOST: 0.0.0.0
+      DATABASE_PATH: /data/omi_bridge.db
+      ALLOWED_UIDS: ${ALLOWED_UIDS:-}
+      SESSION_SILENCE_TIMEOUT: ${SESSION_SILENCE_TIMEOUT:-120}
+      SESSION_FLUSH_INTERVAL: ${SESSION_FLUSH_INTERVAL:-15}
+    ports:
+      - "127.0.0.1:${BRIDGE_PORT:-8000}:8000"
+    volumes:
+      - bridge-data:/data
+    cpus: ${BRIDGE_CPUS:-0.5}
+    mem_limit: ${BRIDGE_MEM:-256m}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  bridge-stt:
+    <<: *hardening
+    build: *bridge-context
+    image: omi-stack/bridge:local
+    command: ["omi-bridge-stt"]
+    depends_on:
+      bridge-api:
+        condition: service_healthy
+    environment:
+      STT_HOST: 0.0.0.0
+      STT_TOKEN: ${STT_TOKEN:?run scripts/generate-env.sh or set STT_TOKEN in .env}
+      DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:-}
+      DEEPGRAM_URL: ${DEEPGRAM_URL:-https://api.deepgram.com/v1/listen}
+      DEEPGRAM_MODEL: ${DEEPGRAM_MODEL:-nova-3}
+      STT_LANGUAGE: ${STT_LANGUAGE:-en}
+      STT_SEGMENT_SECONDS: ${STT_SEGMENT_SECONDS:-120}
+      FORWARD_WEBHOOK_URL: http://bridge-api:8000/omi/transcript
+      FORWARD_WEBHOOK_TOKEN: ${API_TOKEN}
+      FORWARD_UID: ${FORWARD_UID:-default}
+    ports:
+      - "127.0.0.1:${STT_PORT:-8767}:8767"
+    cpus: ${STT_CPUS:-0.5}
+    mem_limit: ${STT_MEM:-256m}
+
+  alterego-api:
+    <<: *hardening
+    build: *alterego-context
+    image: omi-stack/alterego:local
+    command: ["omi-alterego", "serve"]
+    depends_on:
+      bridge-api:
+        condition: service_healthy
+    environment: &alterego-env
+      ALTEREGO_BRIDGE_URL: http://bridge-api:8000
+      ALTEREGO_BRIDGE_TOKEN: ${API_TOKEN}
+      ALTEREGO_API_TOKEN: ${ALTEREGO_API_TOKEN:?run scripts/generate-env.sh or set ALTEREGO_API_TOKEN in .env}
+      ALTEREGO_API_HOST: 0.0.0.0
+      ALTEREGO_DATABASE_PATH: /data/alterego.db
+      ALTEREGO_TIMEZONE: ${TIMEZONE:-UTC}
+      ALTEREGO_LANGUAGE: ${LANGUAGE:-English}
+      ALTEREGO_LLM_PROVIDER: ${LLM_PROVIDER:-none}
+      ALTEREGO_LLM_MODEL: ${LLM_MODEL:-}
+      ALTEREGO_LLM_BASE_URL: ${LLM_BASE_URL:-}
+      ALTEREGO_LLM_API_KEY: ${LLM_API_KEY:-}
+      ALTEREGO_ALLOW_REMOTE_LLM: ${ALLOW_REMOTE_LLM:-false}
+      ALTEREGO_LOCAL_LLM_HOSTS: ${LOCAL_LLM_HOSTS:-localhost}
+      ALTEREGO_MAX_LLM_CALLS_PER_DAY: ${MAX_LLM_CALLS_PER_DAY:-200}
+    ports:
+      - "127.0.0.1:${ALTEREGO_PORT:-8800}:8800"
+    volumes:
+      - alterego-data:/data
+    cpus: ${ALTEREGO_CPUS:-0.5}
+    mem_limit: ${ALTEREGO_MEM:-384m}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8800/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  # Runs `omi-alterego nightly` (sync, tag, extract, summarize) on a timer. It uses the
+  # same database volume as alterego-api, so both see the same data.
+  alterego-nightly:
+    <<: *hardening
+    build: *alterego-context
+    image: omi-stack/alterego:local
+    command:
+      - sh
+      - -c
+      - 'while true; do omi-alterego nightly; sleep "$${NIGHTLY_INTERVAL_SECONDS}"; done'
+    depends_on:
+      alterego-api:
+        condition: service_healthy
+    environment:
+      <<: *alterego-env
+      NIGHTLY_INTERVAL_SECONDS: ${NIGHTLY_INTERVAL_SECONDS:-3600}
+    volumes:
+      - alterego-data:/data
+    cpus: ${ALTEREGO_CPUS:-0.5}
+    mem_limit: ${ALTEREGO_MEM:-384m}
+
+  # Optional local model: docker compose --profile ollama up -d
+  ollama:
+    <<: *hardening
+    profiles: ["ollama"]
+    image: ollama/ollama:${OLLAMA_TAG:-latest}
+    read_only: false  # Ollama writes its model store
+    volumes:
+      - ollama-models:/root/.ollama
+    cpus: ${OLLAMA_CPUS:-2}
+    mem_limit: ${OLLAMA_MEM:-6g}
+    # not published: only the other services reach it as http://ollama:11434
+
+volumes:
+  bridge-data:
+  alterego-data:
+  ollama-models:

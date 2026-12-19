@@ -1,0 +1,20 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - name: Validate the compose files
+        run: |
+          ./scripts/generate-env.sh
+          docker compose config -q
+      - name: End-to-end test (builds the images from GitHub)
+        run: ./scripts/e2e.sh
