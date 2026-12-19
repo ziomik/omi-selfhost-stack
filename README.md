@@ -36,7 +36,7 @@ docker compose exec bridge-api omi-bridge-sim webhooks --token "$API_TOKEN"   # 
 curl -H "Authorization: Bearer $API_TOKEN" http://127.0.0.1:8000/api/conversations
 ```
 
-Everything is published on **127.0.0.1 only**. To let the Omi app reach it, put a TLS reverse proxy in front (the [bridge repo](https://github.com/ziomik/omi-selfhost-bridge) has an nginx example) and fill in the Omi app's developer settings as described there.
+Everything is published on **127.0.0.1 only**. To let the Omi app reach it, put a TLS reverse proxy in front (the [bridge repo](https://github.com/ziomik/omi-selfhost-bridge) has an nginx example) and fill in the Omi app's developer settings as described there. **Publish only what Omi needs**: the webhook paths `/omi/*` and the STT WebSocket. Do **not** publish the bridge's read API (`/api/*`) or omi-alterego's API: the read API uses the same `API_TOKEN` as the webhooks, so anyone who can reach it with the token can read every transcript.
 
 ### Choosing an LLM for omi-alterego
 
@@ -81,7 +81,7 @@ See the [omi-alterego README](https://github.com/ziomik/omi-alterego) for every 
 |---|---|---|---|
 | 0.1.x | 0.2.x | 0.1.x | 1 |
 
-omi-alterego checks the bridge's `api_version` before every sync and stops with a clear message on a mismatch. To pin versions, set `BRIDGE_CONTEXT` and `ALTEREGO_CONTEXT` in `.env` to tagged git URLs, e.g. `https://github.com/ziomik/omi-selfhost-bridge.git#v0.2.0`.
+omi-alterego checks the bridge's `api_version` before every sync and stops with a clear message on a mismatch. Releases are tagged `v0.2.0` (omi-selfhost-bridge) and `v0.1.0` (omi-alterego and this repository). To pin the builds, set `BRIDGE_REF=v0.2.0` and `ALTEREGO_REF=v0.1.0` in `.env` (or point `BRIDGE_CONTEXT` / `ALTEREGO_CONTEXT` at local checkouts or other git URLs).
 
 ## Updating
 

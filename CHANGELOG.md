@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 – unreleased
+## 0.1.0 – 2026-12-19
 - One `docker-compose.yml` and one `.env` for omi-selfhost-bridge (API + STT), omi-alterego (API + nightly job) and an optional Ollama.
 - `scripts/generate-env.sh` creates `.env` with random tokens (mode 600).
 - Hardened containers: non-root, read-only, no capabilities, `no-new-privileges`, CPU/memory limits, log rotation, localhost-only ports, per-service environment.

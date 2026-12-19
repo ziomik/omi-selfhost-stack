@@ -145,6 +145,11 @@ def main():
               not host["Privileged"] and not any("docker.sock" in (m.get("Source") or "")
                                                  for m in c["Mounts"]))
         check(f"{name}: memory and cpu limited", host["Memory"] > 0 and host["NanoCpus"] > 0)
+        check(f"{name}: read-only root filesystem", host["ReadonlyRootfs"] is True)
+        check(f"{name}: all capabilities dropped", "ALL" in (host["CapDrop"] or []))
+        check(f"{name}: no-new-privileges", "no-new-privileges:true" in (host["SecurityOpt"] or []))
+        user = (c["Config"].get("User") or "").split(":")[0]
+        check(f"{name}: runs as a non-root user", user not in ("", "0", "root"), repr(user))
         published = [b["HostIp"] for binds in (c["NetworkSettings"]["Ports"] or {}).values()
                      for b in (binds or [])]
         check(f"{name}: ports bound to 127.0.0.1 only", all(h == "127.0.0.1" for h in published),
