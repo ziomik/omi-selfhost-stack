@@ -24,7 +24,7 @@ done
 
 ENVF=$(mktemp)
 chmod 600 "$ENVF"
-rand() { python3 -c 'import secrets; print(secrets.token_urlsafe(24))'; }
+rand() { python3 -c 'import secrets; print(secrets.token_hex(24))'; }
 API_TOKEN=$(rand); STT_TOKEN=$(rand); ALTEREGO_API_TOKEN=$(rand)
 cat > "$ENVF" <<ENV
 API_TOKEN=$API_TOKEN

@@ -80,16 +80,19 @@ def main():
     check("alterego docs are disabled", http("GET", f"{ALTEREGO}/docs", AE_TOKEN)[0] == 404)
 
     # ── simulator -> bridge ─────────────────────────────────────────────────
-    r = exec_in("bridge-api", "omi-bridge-sim", "webhooks", "--token", API_TOKEN)
+    r = exec_in("bridge-api", "omi-bridge-sim", "webhooks", f"--token={API_TOKEN}")
     check("simulator webhooks accepted", r.returncode == 0 and r.stdout.count("200") >= 3,
           r.stdout + r.stderr)
     r = exec_in("bridge-api", "omi-bridge-sim", "stt", "--url", "ws://bridge-stt:8767",
-                "--token", STT_TOKEN, "--seconds", "3")
-    check("simulator audio through the STT server", r.returncode == 0 and "segments" in r.stdout,
+                f"--token={STT_TOKEN}", "--seconds", "3")
+    check("simulator audio through the STT server", r.returncode == 0 and '<- {"segments"' in r.stdout,
           r.stdout + r.stderr)
     r = exec_in("bridge-api", "omi-bridge-sim", "stt", "--url", "ws://bridge-stt:8767",
-                "--token", "wrong", "--seconds", "1")
-    check("STT server rejects a wrong token", "segments" not in r.stdout, r.stdout)
+                "--token=wrong", "--seconds", "1")
+    # The simulator prints "waiting for segments..." once it has sent bytes; what matters is
+    # that no server reply (a "<- {...}" line) ever comes back, and that the call fails.
+    check("STT server rejects a wrong token",
+          "<- {" not in r.stdout and (r.returncode != 0 or "closed" in r.stdout), r.stdout)
 
     # wait for realtime sessions to flush into conversations (silence timeout is 3 s)
     deadline = time.time() + 60

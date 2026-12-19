@@ -6,7 +6,7 @@ if [ -e .env ]; then
   echo ".env already exists; leaving it alone." >&2
   exit 1
 fi
-rand() { python3 -c 'import secrets; print(secrets.token_urlsafe(32))'; }
+rand() { python3 -c 'import secrets; print(secrets.token_hex(32))'; }
 umask 077
 sed -e "s|^API_TOKEN=.*|API_TOKEN=$(rand)|" \
     -e "s|^STT_TOKEN=.*|STT_TOKEN=$(rand)|" \
