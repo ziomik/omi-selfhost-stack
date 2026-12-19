@@ -13,7 +13,7 @@ One `docker compose` for a **self-hosted [Omi](https://www.omi.me) wearable back
  Omi app ──audio (WebSocket)──▶ bridge-stt ──segments──▶ bridge-api
 ```
 
-> **Status: early.** The stack has been run for real with Docker Compose and proven end to end with the Omi *simulator*, a fake Deepgram and a fake LLM (`scripts/e2e.sh`; its CI workflow has not run on GitHub yet). The architecture comes from the author's personal setup, which was used daily with a real Omi pendant (firmware 3.0.19, Custom STT and webhooks) until the device failed (battery). This is a clean rewrite for public use: it has **not** been repeated on real hardware (the author's pendant is out of service), nor with a real Deepgram or real LLM provider. Issues and field reports are very welcome.
+> **Status: early.** The stack has been run for real with Docker Compose and proven end to end with the Omi *simulator*, a fake Deepgram and a fake LLM (`scripts/e2e.sh`; its CI workflow runs on GitHub and is green). The architecture comes from the author's personal setup, which was used daily with a real Omi pendant (firmware 3.0.19, Custom STT and webhooks) until the device failed (battery). This is a clean rewrite for public use: it has **not** been repeated on real hardware (the author's pendant is out of service), nor with a real Deepgram or real LLM provider. Issues and field reports are very welcome.
 
 ## From zero to working in about 15 minutes
 
