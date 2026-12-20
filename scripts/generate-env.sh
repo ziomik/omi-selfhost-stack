@@ -1,4 +1,6 @@
-#!/bin/sh
+#!/usr/bin/env bash
+echo "Project closed. Use is not authorized. See README.md and LICENSE." >&2
+exit 1
 # Create .env from .env.example with fresh random tokens. Never overwrites an existing .env.
 set -eu
 cd "$(dirname "$0")/.."
